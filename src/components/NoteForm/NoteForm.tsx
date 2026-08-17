@@ -1,10 +1,13 @@
 import { Formik, Form, Field, ErrorMessage as FormikErrorMessage } from "formik";
 import * as Yup from "yup";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+
+import { createNote } from "../../services/noteService";
 import type { NewNote, NoteTag } from "../../types/note";
 import css from "./NoteForm.module.css";
 
 interface NoteFormProps {
-  onSubmit: (note: NewNote) => void;
   onCancel: () => void;
 }
 
@@ -25,13 +28,27 @@ const initialValues: NewNote = {
   tag: "Todo" as NoteTag,
 };
 
-const NoteForm = ({ onSubmit, onCancel }: NoteFormProps) => {
+const NoteForm = ({ onCancel }: NoteFormProps) => {
+  const queryClient = useQueryClient();
+
+  const mutation = useMutation({
+    mutationFn: createNote,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["notes"] });
+      toast.success("Note created successfully!");
+      onCancel(); // Автоматичне закриття після успіху
+    },
+    onError: () => {
+      toast.error("Failed to create note.");
+    },
+  });
+
   return (
     <Formik
       initialValues={initialValues}
       validationSchema={validationSchema}
       onSubmit={(values) => {
-        onSubmit(values);
+        mutation.mutate(values);
       }}
     >
       {({ isSubmitting }) => (
@@ -70,7 +87,11 @@ const NoteForm = ({ onSubmit, onCancel }: NoteFormProps) => {
             <button type="button" className={css.cancelButton} onClick={onCancel}>
               Cancel
             </button>
-            <button type="submit" className={css.submitButton} disabled={isSubmitting}>
+            <button
+              type="submit"
+              className={css.submitButton}
+              disabled={isSubmitting || mutation.isPending}
+            >
               Create note
             </button>
           </div>
